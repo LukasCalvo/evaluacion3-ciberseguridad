@@ -1,4 +1,3 @@
-// Basado en la guía 3.3.3 Desarrollo Deploy DM, páginas 5 y 6.
 pipeline {
     agent any
     options {
