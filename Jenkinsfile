@@ -37,5 +37,36 @@ pipeline {
                 sh 'docker compose ps'
             }
         }
+        stage('Security Test') {
+            steps {
+                script {
+                    int zapStatus = sh(
+                        returnStatus: true,
+                        script: '''
+                            report_dir="$PWD/zap-reports/$BUILD_NUMBER"
+                            install -d -m 2775 "$report_dir"
+
+                            docker run --rm \
+                              --network ev3-flask_default \
+                              --group-add "$(stat -c %g "$report_dir")" \
+                              -v "$report_dir:/zap/wrk:rw" \
+                              ghcr.io/zaproxy/zaproxy:stable \
+                              zap-baseline.py -t http://app:5000/ -r zap-report.html
+                        '''
+                    )
+
+                    archiveArtifacts(
+                        artifacts: "zap-reports/${env.BUILD_NUMBER}/zap-report.html",
+                        allowEmptyArchive: true
+                    )
+
+                    if (zapStatus == 2) {
+                        unstable('ZAP termino con advertencias. Revisar el informe.')
+                    } else if (zapStatus != 0) {
+                        error("ZAP termino con codigo ${zapStatus}. Revisar la consola.")
+                    }
+                }
+            }
+        }
     }
 }
